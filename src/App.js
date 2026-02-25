@@ -1,0 +1,96 @@
+import React, { useEffect, useState } from 'react';
+import service from './service.js';
+import Login from './Login'; // ודאי שהקובץ Login.js נמצא באותה תיקייה
+import Auth from './Auth.js';
+
+function App() {
+  const [newTodo, setNewTodo] = useState("");
+  const [todos, setTodos] = useState([]);
+  const [token, setToken] = useState(localStorage.getItem("token")); // ניהול הטוקן (שלב 2)
+
+  async function getTodos() {
+    if (!token) return;
+    try {
+        const todos = await service.getTasks();
+        setTodos(todos);
+    } catch (e) {
+        console.error("Failed to fetch todos", e);
+    }
+  }
+
+  // פונקציית התנתקות (שלב 4)
+  function handleLogout() {
+    localStorage.removeItem("token");
+    setToken(null);
+    setTodos([]);
+  }
+
+  async function createTodo(e) {
+    e.preventDefault();
+    if (!newTodo.trim()) return;
+    await service.addTask(newTodo);
+    setNewTodo("");
+    await getTodos();
+  }
+
+  async function updateCompleted(todo, isComplete) {
+    // שליחת האובייקט המלא כדי לא לאבד את ה-Name (תיקון שלב 1)
+    await service.setCompleted(todo.id, todo.name, isComplete);
+    await getTodos();
+  }
+
+  async function deleteTodo(id) {
+    await service.deleteTask(id);
+    await getTodos();
+  }
+
+  useEffect(() => {
+    if (token) {
+        getTodos();
+    }
+  }, [token]);
+
+  // בדיקה: אם אין טוקן, נציג רק את מסך ההתחברות
+ if (!token) {
+    return <Auth onLogin={() => setToken(localStorage.getItem("token"))} />;
+}
+
+  return (
+    <section className="todoapp">
+      <header className="header">
+        <div style={{ textAlign: 'right', padding: '10px' }}>
+            <button onClick={handleLogout} className="logout-btn" style={{cursor: 'pointer'}}>התנתק</button>
+        </div>
+        <h1>todos</h1>
+        <form onSubmit={createTodo}>
+          <input 
+            className="new-todo" 
+            placeholder="מה המשימה הבאה?" 
+            value={newTodo} 
+            onChange={(e) => setNewTodo(e.target.value)} 
+          />
+        </form>
+      </header>
+      <section className="main" style={{ display: "block" }}>
+        <ul className="todo-list">
+          {todos.map(todo => (
+              <li className={todo.isComplete ? "completed" : ""} key={todo.id}>
+                <div className="view">
+                  <input 
+                    className="toggle" 
+                    type="checkbox" 
+                    checked={todo.isComplete || false} 
+                    onChange={(e) => updateCompleted(todo, e.target.checked)} 
+                  />
+                  <label>{todo.name}</label>
+                  <button className="destroy" onClick={() => deleteTodo(todo.id)}></button>
+                </div>
+              </li>
+          ))}
+        </ul>
+      </section>
+    </section >
+  );
+}
+
+export default App;
